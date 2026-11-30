@@ -4649,8 +4649,11 @@ ${current}
                     const sendProcessedText = async (processed: string): Promise<boolean> => {
                         // Hard character cap: proactive replies are capped at maxReplyChars;
                         // mention-triggered replies (real questions/summaries) get the roomier
-                        // maxMentionReplyChars budget.
-                        const isMentionTriggered = Boolean(mentionedByAt || mentionedByReply);
+                        // maxMentionReplyChars budget. Sessions owned by dedicated persona
+                        // agents (e.g. the tavern RP agent) skip proactive caps entirely —
+                        // roleplay replies legitimately run long.
+                        const isPersonaAgentSession = route.agentId !== "yehu" && route.agentId !== DEFAULT_ACCOUNT_ID;
+                        const isMentionTriggered = Boolean(mentionedByAt || mentionedByReply) || isPersonaAgentSession;
                         const maxReplyChars = Number(
                             (isMentionTriggered ? (config.maxMentionReplyChars ?? 800) : config.maxReplyChars) || 0
                         );
@@ -4835,8 +4838,11 @@ ${current}
                             }
                             // Proactive reply cooldown (normal groups): drop replies that were not
                             // triggered by an @mention / reply-to-bot when still inside the window.
+                            // Persona/RP agent sessions are exempt — continuous in-character
+                            // conversation is the whole point there.
                             const cooldownMs = Number(config.proactiveReplyCooldownMs || 0);
-                            if (isGroup && groupId !== undefined && cooldownMs > 0 && !(mentionedByAt || mentionedByReply)) {
+                            const cooldownExempt = route.agentId !== "yehu" && route.agentId !== DEFAULT_ACCOUNT_ID;
+                            if (isGroup && groupId !== undefined && cooldownMs > 0 && !(mentionedByAt || mentionedByReply) && !cooldownExempt) {
                                 const lastProactive = proactiveReplyAt.get(groupId) ?? 0;
                                 if (Date.now() - lastProactive < cooldownMs) {
                                     sawReplyContent = true;
