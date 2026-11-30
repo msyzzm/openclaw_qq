@@ -20,6 +20,7 @@ import { OneBotClient } from "./client.js";
 import { MilkyClient } from "./milky-client.js";
 import { QQConfigSchema, type QQConfig } from "./config.js";
 import { getQQRuntime } from "./runtime.js";
+import { buildTavernCharacterBlock, handleTavernCharacterCommand, maybeImportTavernCardFile } from "./tavern.js";
 import type { OneBotMessage, OneBotMessageSegment } from "./types.js";
 
 type AnyQQClient = OneBotClient | MilkyClient;
@@ -4934,6 +4935,16 @@ ${current}
                         });
                     }
                     if (config.systemPrompt) systemBlock += `<system>${config.systemPrompt}</system>\n\n`;
+                    // Active tavern character card overrides the default persona for this session.
+                    try {
+                        const characterBlock = await buildTavernCharacterBlock(route.sessionKey);
+                        if (characterBlock) {
+                            systemBlock += characterBlock;
+                            console.log(`[QQ] character persona injected session=${route.sessionKey}`);
+                        }
+                    } catch (tavernErr) {
+                        console.warn(`[QQ] tavern character block failed: ${String(tavernErr)}`);
+                    }
                     if (isGroup && groupId !== undefined && lurkGroupIds.includes(groupId)) {
                         systemBlock += `<lurk_mode>【覆盖性指令：本块优先级高于上面的系统提示，两者冲突时以本块为准】当前群是你的潜伏群。系统提示里"被@必须回答"的规则在本群无效——在潜伏群，被@、被提问、被调侃都绝对不能直接回复。你的输出只有两种合法格式：
 格式A：[SILENT]（只输出这七个字符，别的什么都不加）
@@ -4976,6 +4987,36 @@ ${current}
                         systemBlock += `</attachments>\n\n`;
                     }
                     bodyWithReply = systemBlock + bodyWithReply;
+
+                    // Tavern-style character card commands + auto-import (DM admin only).
+                    // Handled natively here because the openclaw-tavern-chat plugin's
+                    // command/hook path is broken on OpenClaw 2026.11.
+                    if (!isGroup && isAdmin) {
+                        const tavernCommandMatch = inlineCommand ? /^\/character\b/i.exec(inlineCommand) : null;
+                        if (tavernCommandMatch) {
+                            const tavernRoute = runtime.channel.routing.resolveAgentRoute({
+                                cfg,
+                                channel: "qq",
+                                accountId: account.accountId,
+                                peer: { kind: "direct", id: fromId },
+                            });
+                            const tavernReply = await handleTavernCharacterCommand(
+                                tavernRoute.sessionKey,
+                                inlineCommand.replace(/^\/character\b/i, "").trim(),
+                            );
+                            client.sendPrivateMsg(userId, tavernReply);
+                            console.log(`[QQCMD] tavern character command handled locally user=${userId}`);
+                            return;
+                        }
+                        if (fileHints.length > 0) {
+                            const importNotice = await maybeImportTavernCardFile(fileHints);
+                            if (importNotice) {
+                                client.sendPrivateMsg(userId, importNotice);
+                                console.log(`[QQCMD] tavern card imported from file user=${userId}`);
+                                return;
+                            }
+                        }
+                    }
 
                     const inboundMediaUrls = Array.from(new Set([
                         ...extractImageUrls(event.message),
