@@ -5015,16 +5015,20 @@ ${current}
                             // A fresh persona needs a fresh context: the DM session is
                             // usually full of 夜琥 history that anchors the model back
                             // into its default persona even with the block injected.
+                            // resetSessionByKey only handles legacy JSON stores — the
+                            // live store is sqlite, so go through the gateway RPC.
                             const tavernAction = tavernArgs.split(/\s+/)[0]?.toLowerCase() || "";
                             if (tavernAction === "set" && tavernReply.startsWith("✅")) {
                                 try {
-                                    const storePath = runtime.channel.session.resolveStorePath(cfg.session?.store, { agentId: tavernRoute.agentId });
-                                    const resetOk = await resetSessionByKey(storePath, tavernRoute.sessionKey);
-                                    tavernReply += resetOk
-                                        ? "\n🔄 会话已重置，历史上下文清空——从现在起你们是陌生人。"
-                                        : "\n🔄 会话本就是新的。";
+                                    await execFile(
+                                        "openclaw",
+                                        ["sessions", "delete", tavernRoute.sessionKey, "--agent", tavernRoute.agentId, "--yes"],
+                                        { timeout: 30000 },
+                                    );
+                                    tavernReply += "\n🔄 会话已重置，历史上下文清空——从现在起你们是陌生人。";
                                 } catch (resetErr) {
                                     console.warn(`[QQCMD] tavern session reset failed: ${String(resetErr)}`);
+                                    tavernReply += "\n⚠️ 会话重置失败，旧上下文可能还会带偏角色，可再试一次 /character set。";
                                 }
                             }
                             client.sendPrivateMsg(userId, tavernReply);
