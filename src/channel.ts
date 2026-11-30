@@ -4935,16 +4935,10 @@ ${current}
                         });
                     }
                     if (config.systemPrompt) systemBlock += `<system>${config.systemPrompt}</system>\n\n`;
-                    // Active tavern character card overrides the default persona for this session.
-                    try {
-                        const characterBlock = await buildTavernCharacterBlock(route.sessionKey);
-                        if (characterBlock) {
-                            systemBlock += characterBlock;
-                            console.log(`[QQ] character persona injected session=${route.sessionKey}`);
-                        }
-                    } catch (tavernErr) {
-                        console.warn(`[QQ] tavern character block failed: ${String(tavernErr)}`);
-                    }
+                    // NOTE: do NOT put the character block in systemBlock — the core
+                    // pipeline strips leading blocks from Body before the LLM call
+                    // (verified via capture proxy). It is appended to the tail of the
+                    // outgoing text instead, which survives the pipeline.
                     if (isGroup && groupId !== undefined && lurkGroupIds.includes(groupId)) {
                         systemBlock += `<lurk_mode>【覆盖性指令：本块优先级高于上面的系统提示，两者冲突时以本块为准】当前群是你的潜伏群。系统提示里"被@必须回答"的规则在本群无效——在潜伏群，被@、被提问、被调侃都绝对不能直接回复。你的输出只有两种合法格式：
 格式A：[SILENT]（只输出这七个字符，别的什么都不加）
@@ -4988,6 +4982,19 @@ ${current}
                     }
                     bodyWithReply = systemBlock + bodyWithReply;
 
+                    // Active tavern character card: append as a trailing block so it
+                    // survives the core pipeline's body-prefix stripping and reaches
+                    // the LLM inside the final user message.
+                    try {
+                        const characterBlock = await buildTavernCharacterBlock(route.sessionKey);
+                        if (characterBlock) {
+                            bodyWithReply = `${bodyWithReply}\n\n${characterBlock}`;
+                            console.log(`[QQ] character persona appended session=${route.sessionKey}`);
+                        }
+                    } catch (tavernErr) {
+                        console.warn(`[QQ] tavern character block failed: ${String(tavernErr)}`);
+                    }
+
                     // Tavern-style character card commands + auto-import (DM admin only).
                     // Handled natively here because the openclaw-tavern-chat plugin's
                     // command/hook path is broken on OpenClaw 2026.11.
@@ -5000,10 +5007,26 @@ ${current}
                                 accountId: account.accountId,
                                 peer: { kind: "direct", id: fromId },
                             });
-                            const tavernReply = await handleTavernCharacterCommand(
+                            const tavernArgs = inlineCommand.replace(/^\/character\b/i, "").trim();
+                            let tavernReply = await handleTavernCharacterCommand(
                                 tavernRoute.sessionKey,
-                                inlineCommand.replace(/^\/character\b/i, "").trim(),
+                                tavernArgs,
                             );
+                            // A fresh persona needs a fresh context: the DM session is
+                            // usually full of 夜琥 history that anchors the model back
+                            // into its default persona even with the block injected.
+                            const tavernAction = tavernArgs.split(/\s+/)[0]?.toLowerCase() || "";
+                            if (tavernAction === "set" && tavernReply.startsWith("✅")) {
+                                try {
+                                    const storePath = runtime.channel.session.resolveStorePath(cfg.session?.store, { agentId: tavernRoute.agentId });
+                                    const resetOk = await resetSessionByKey(storePath, tavernRoute.sessionKey);
+                                    tavernReply += resetOk
+                                        ? "\n🔄 会话已重置，历史上下文清空——从现在起你们是陌生人。"
+                                        : "\n🔄 会话本就是新的。";
+                                } catch (resetErr) {
+                                    console.warn(`[QQCMD] tavern session reset failed: ${String(resetErr)}`);
+                                }
+                            }
                             client.sendPrivateMsg(userId, tavernReply);
                             console.log(`[QQCMD] tavern character command handled locally user=${userId}`);
                             return;
