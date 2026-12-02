@@ -4029,11 +4029,26 @@ export const qqChannel: ChannelPlugin<ResolvedQQAccount> = {
                     const allowBareGroupCommands = config.allowBareGroupCommands === true;
                     const allowGroupInlineCommand = !isGroup || allowBareGroupCommands || hasKeywordTriggerInCommandText;
                     const bareInlineCommandOnly = Boolean(inlineCommand) && extractedInlineCommand.bareCommand;
+                    // Tavern commands are exempt from bare-group suppression inside
+                    // persona-agent groups (resolved early here; the actual handler
+                    // sits later in the pipeline and swallows the message).
+                    let tavernBareExempt = false;
+                    if (isAdmin && isGroup && groupId !== undefined && /^\/character\b/i.test(inlineCommand || "")) {
+                        try {
+                            const earlyRoute = getQQRuntime().channel.routing.resolveAgentRoute({
+                                cfg,
+                                channel: "qq",
+                                accountId: account.accountId,
+                                peer: { kind: "group", id: String(groupId) },
+                            });
+                            tavernBareExempt = earlyRoute.agentId !== "yehu" && earlyRoute.agentId !== DEFAULT_ACCOUNT_ID;
+                        } catch { /* fall through with exemption off */ }
+                    }
                     if (normalizedCommandKey && markAndCheckRecentCommandDuplicate(normalizedCommandKey)) {
                         console.log(`[QQ] dropped duplicate command key=${normalizedCommandKey}`);
                         return;
                     }
-                    if (isGroup && inlineCommand && !allowGroupInlineCommand && bareInlineCommandOnly) {
+                    if (isGroup && inlineCommand && !allowGroupInlineCommand && bareInlineCommandOnly && !tavernBareExempt) {
                         const shortInline = inlineCommand.replace(/\s+/g, " ").slice(0, 160);
                         console.log(`[QQCMD] ignored bare group command without keyword user=${userId} group=${groupId ?? "-"} cmd="${shortInline}"`);
                         return;
