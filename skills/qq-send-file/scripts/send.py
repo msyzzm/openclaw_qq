@@ -77,6 +77,10 @@ def main() -> int:
             },
         )
     else:
+        file_path = Path(args.file).expanduser()
+        if not file_path.is_file():
+            print(f"error: file not found: {file_path}", file=sys.stderr)
+            return 2
         data = file_path.read_bytes()
         query = {"group": args.group, "filename": file_path.name}
         if args.type != "auto":
