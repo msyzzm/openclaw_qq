@@ -13,89 +13,265 @@ export const COMFY_WORKFLOW_FILE = path.join(TAVERN_DIR, "comfy-workflow.json");
 export const DEFAULT_COMFY_WORKFLOW = {
     "1": {
         "class_type": "UNETLoader",
-        "_meta": { "title": "Z-Image Turbo" },
-        "inputs": { "unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "default" }
+        "_meta": {
+            "title": "Z-Image Turbo"
+        },
+        "inputs": {
+            "unet_name": "z_image_turbo_bf16.safetensors",
+            "weight_dtype": "default"
+        }
     },
     "2": {
         "class_type": "LoraLoaderModelOnly",
-        "_meta": { "title": "角色 LoRA（权重 1.0）" },
-        "inputs": { "model": ["1", 0], "lora_name": "kn001.safetensors", "strength_model": 1.0 }
+        "_meta": {
+            "title": "整图 LoRA（权重 0.8，低一点人体更稳）"
+        },
+        "inputs": {
+            "model": [
+                "1",
+                0
+            ],
+            "lora_name": "kn001.safetensors",
+            "strength_model": 0.8
+        }
     },
     "3": {
         "class_type": "ModelSamplingAuraFlow",
-        "inputs": { "model": ["2", 0], "shift": 3 }
+        "inputs": {
+            "model": [
+                "2",
+                0
+            ],
+            "shift": 3
+        }
+    },
+    "17": {
+        "class_type": "LoraLoaderModelOnly",
+        "_meta": {
+            "title": "修脸 LoRA（权重 1.0，两处要选同一个 LoRA）"
+        },
+        "inputs": {
+            "model": [
+                "1",
+                0
+            ],
+            "lora_name": "kn001.safetensors",
+            "strength_model": 1.0
+        }
+    },
+    "18": {
+        "class_type": "ModelSamplingAuraFlow",
+        "inputs": {
+            "model": [
+                "17",
+                0
+            ],
+            "shift": 3
+        }
     },
     "4": {
         "class_type": "CLIPLoader",
-        "inputs": { "clip_name": "qwen_3_4b.safetensors", "type": "lumina2", "device": "default" }
+        "inputs": {
+            "clip_name": "qwen_3_4b.safetensors",
+            "type": "lumina2",
+            "device": "default"
+        }
     },
     "5": {
         "class_type": "VAELoader",
-        "inputs": { "vae_name": "ae.safetensors" }
+        "inputs": {
+            "vae_name": "ae.safetensors"
+        }
     },
     "6": {
         "class_type": "CLIPTextEncode",
-        "_meta": { "title": "整图 Prompt" },
-        "inputs": { "clip": ["4", 0], "text": "photo of kn001, full body, standing on a city street, daylight, looking at the camera" }
+        "_meta": {
+            "title": "整图 Prompt（开头写触发词）"
+        },
+        "inputs": {
+            "clip": [
+                "4",
+                0
+            ],
+            "text": "photo of kn001, full body, standing on a city street, daylight, looking at the camera"
+        }
     },
     "7": {
         "class_type": "ConditioningZeroOut",
-        "inputs": { "conditioning": ["6", 0] }
+        "inputs": {
+            "conditioning": [
+                "6",
+                0
+            ]
+        }
     },
     "8": {
         "class_type": "EmptySD3LatentImage",
-        "_meta": { "title": "尺寸" },
-        "inputs": { "width": 832, "height": 1216, "batch_size": 1 }
+        "_meta": {
+            "title": "尺寸"
+        },
+        "inputs": {
+            "width": 832,
+            "height": 1216,
+            "batch_size": 1
+        }
     },
     "9": {
         "class_type": "KSampler",
-        "_meta": { "title": "采样（8 步 / CFG 1）" },
+        "_meta": {
+            "title": "采样（8 步 / CFG 1）"
+        },
         "inputs": {
-            "model": ["3", 0], "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["8", 0],
-            "seed": 0, "steps": 8, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1
+            "model": [
+                "3",
+                0
+            ],
+            "positive": [
+                "6",
+                0
+            ],
+            "negative": [
+                "7",
+                0
+            ],
+            "latent_image": [
+                "8",
+                0
+            ],
+            "seed": 0,
+            "steps": 8,
+            "cfg": 1,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "denoise": 1
         }
     },
     "10": {
         "class_type": "VAEDecode",
-        "inputs": { "samples": ["9", 0], "vae": ["5", 0] }
+        "inputs": {
+            "samples": [
+                "9",
+                0
+            ],
+            "vae": [
+                "5",
+                0
+            ]
+        }
     },
     "11": {
         "class_type": "SaveImage",
-        "_meta": { "title": "原图（未修脸）" },
-        "inputs": { "images": ["10", 0], "filename_prefix": "fd_base" }
+        "_meta": {
+            "title": "原图（未修脸）"
+        },
+        "inputs": {
+            "images": [
+                "10",
+                0
+            ],
+            "filename_prefix": "fd_base"
+        }
     },
     "12": {
         "class_type": "UltralyticsDetectorProvider",
-        "inputs": { "model_name": "bbox/face_yolov8m.pt" }
+        "inputs": {
+            "model_name": "bbox/face_yolov8m.pt"
+        }
     },
     "13": {
         "class_type": "CLIPTextEncode",
-        "_meta": { "title": "修脸 Prompt" },
-        "inputs": { "clip": ["4", 0], "text": "photo of kn001, close-up of face" }
+        "_meta": {
+            "title": "修脸 Prompt（触发词 + close-up of face）"
+        },
+        "inputs": {
+            "clip": [
+                "4",
+                0
+            ],
+            "text": "photo of kn001, close-up of face"
+        }
     },
     "14": {
         "class_type": "ConditioningZeroOut",
-        "inputs": { "conditioning": ["13", 0] }
+        "inputs": {
+            "conditioning": [
+                "13",
+                0
+            ]
+        }
     },
     "15": {
         "class_type": "FaceDetailer",
-        "_meta": { "title": "修脸（denoise 0.65）" },
+        "_meta": {
+            "title": "修脸（denoise 0.65）"
+        },
         "inputs": {
-            "image": ["10", 0], "model": ["3", 0], "clip": ["4", 0], "vae": ["5", 0],
-            "guide_size": 1024, "guide_size_for": true, "max_size": 1024,
-            "seed": 0, "steps": 8, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 0.65,
-            "feather": 5, "noise_mask": true, "force_inpaint": true,
-            "bbox_threshold": 0.5, "bbox_dilation": 10, "bbox_crop_factor": 3.0,
-            "sam_detection_hint": "center-1", "sam_dilation": 0, "sam_threshold": 0.93,
-            "sam_bbox_expansion": 0, "sam_mask_hint_threshold": 0.7, "sam_mask_hint_use_negative": "False",
-            "drop_size": 10, "bbox_detector": ["12", 0], "wildcard": "", "cycle": 1,
-            "positive": ["13", 0], "negative": ["14", 0]
+            "image": [
+                "10",
+                0
+            ],
+            "model": [
+                "18",
+                0
+            ],
+            "clip": [
+                "4",
+                0
+            ],
+            "vae": [
+                "5",
+                0
+            ],
+            "guide_size": 1024,
+            "guide_size_for": true,
+            "max_size": 1024,
+            "seed": 0,
+            "steps": 8,
+            "cfg": 1,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "positive": [
+                "13",
+                0
+            ],
+            "negative": [
+                "14",
+                0
+            ],
+            "denoise": 0.65,
+            "feather": 5,
+            "noise_mask": true,
+            "force_inpaint": true,
+            "bbox_threshold": 0.5,
+            "bbox_dilation": 10,
+            "bbox_crop_factor": 3.0,
+            "sam_detection_hint": "center-1",
+            "sam_dilation": 0,
+            "sam_threshold": 0.93,
+            "sam_bbox_expansion": 0,
+            "sam_mask_hint_threshold": 0.7,
+            "sam_mask_hint_use_negative": "False",
+            "drop_size": 10,
+            "bbox_detector": [
+                "12",
+                0
+            ],
+            "wildcard": "",
+            "cycle": 1
         }
     },
     "16": {
         "class_type": "SaveImage",
-        "_meta": { "title": "修脸后" },
-        "inputs": { "images": ["15", 0], "filename_prefix": "fd_fixed" }
+        "_meta": {
+            "title": "修脸后"
+        },
+        "inputs": {
+            "images": [
+                "15",
+                0
+            ],
+            "filename_prefix": "fd_fixed"
+        }
     }
 } as Record<string, any>;
 
