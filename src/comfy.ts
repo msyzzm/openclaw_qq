@@ -154,9 +154,10 @@ export async function generateComfySceneImage(
             node.inputs.text = current.includes("kn001") ? current : `photo of kn001, 1girl, solo, alone, only one person, close-up of face`;
         } else {
             let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, ${scenePrompt}`;
-            for (const token of ["1girl", "solo", "alone", "only one person"]) {
-                if (!new RegExp(token.replace(/\s+/g, "\\s+"), "i").test(prompt)) prompt += `, ${token}`;
-            }
+            // Front-load the solo/female tokens right after the trigger word —
+            // tail-position tokens get ignored by the turbo model (cfg 1).
+            prompt = prompt.replace(/^photo of kn001,\s*/i, "photo of kn001, 1girl, solo, alone, only one person in frame, no other people, ");
+            if (!/1girl/i.test(prompt)) prompt = `photo of kn001, 1girl, solo, alone, only one person in frame, ${prompt}`;
             node.inputs.text = prompt;
         }
     }
