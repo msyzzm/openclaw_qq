@@ -5036,28 +5036,28 @@ ${current}
                         console.warn(`[QQ] tavern character block failed: ${String(tavernErr)}`);
                     }
 
-                    // Tavern-style character card commands + auto-import (DM admin only).
-                    // Handled natively here because the openclaw-tavern-chat plugin's
-                    // command/hook path is broken on OpenClaw 2026.11.
-                    if (!isGroup && isAdmin) {
+                    // Tavern-style character card commands + auto-import. DM: admin only.
+                    // Group: only persona-agent groups (e.g. the RP group), so normal
+                    // groups keep their bare-command suppression.
+                    const tavernGroupPersona = isGroup && route.agentId !== "yehu" && route.agentId !== DEFAULT_ACCOUNT_ID;
+                    if ((!isGroup && isAdmin) || (tavernGroupPersona && isAdmin)) {
                         const tavernCommandMatch = inlineCommand ? /^\/character\b/i.exec(inlineCommand) : null;
                         if (tavernCommandMatch) {
                             const tavernRoute = runtime.channel.routing.resolveAgentRoute({
                                 cfg,
                                 channel: "qq",
                                 accountId: account.accountId,
-                                peer: { kind: "direct", id: fromId },
+                                peer: isGroup ? { kind: "group", id: String(groupId) } : { kind: "direct", id: fromId },
                             });
                             const tavernArgs = inlineCommand.replace(/^\/character\b/i, "").trim();
                             let tavernReply = await handleTavernCharacterCommand(
                                 tavernRoute.sessionKey,
                                 tavernArgs,
                             );
-                            // A fresh persona needs a fresh context: the DM session is
-                            // usually full of 夜琥 history that anchors the model back
-                            // into its default persona even with the block injected.
-                            // resetSessionByKey only handles legacy JSON stores — the
-                            // live store is sqlite, so go through the gateway RPC.
+                            // A fresh persona needs a fresh context: the session is
+                            // usually full of previous-roleplay history that anchors the
+                            // model back even with the block injected. The gateway RPC
+                            // handles the sqlite-backed live store correctly.
                             const tavernAction = tavernArgs.split(/\s+/)[0]?.toLowerCase() || "";
                             if (tavernAction === "set" && tavernReply.startsWith("✅")) {
                                 try {
@@ -5072,8 +5072,9 @@ ${current}
                                     tavernReply += "\n⚠️ 会话重置失败，旧上下文可能还会带偏角色，可再试一次 /character set。";
                                 }
                             }
-                            client.sendPrivateMsg(userId, tavernReply);
-                            console.log(`[QQCMD] tavern character command handled locally user=${userId}`);
+                            if (isGroup) client.sendGroupMsg(groupId, tavernReply);
+                            else client.sendPrivateMsg(userId, tavernReply);
+                            console.log(`[QQCMD] tavern character command handled locally user=${userId} group=${groupId ?? "-"}`);
                             return;
                         }
                         if (fileHints.length > 0) {
