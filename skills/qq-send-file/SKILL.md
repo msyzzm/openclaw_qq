@@ -50,11 +50,35 @@ python3 ~/.openclaw/skills/qq-send-file/scripts/send.py 960758971 /tmp/meme.png 
 curl -X POST "http://127.0.0.1:7600/send?group=960758971&filename=meme.png" \
   -H "Authorization: Bearer <TOKEN>" --data-binary @/tmp/meme.png
 
-# JSON 模式（适合脚本内嵌，文件内容放 fileBase64）
+# 纯文字消息（不带文件，body 留空，文字放 text 参数）
+curl -X POST "http://127.0.0.1:7600/send?group=960758971&text=%E4%BD%A0%E5%A5%BD" \
+  -H "Authorization: Bearer <TOKEN>"
+
+# JSON 模式（适合脚本内嵌；纯文字就只给 text，带文件就给 fileBase64）
 curl -X POST "http://127.0.0.1:7600/send" -H "Authorization: Bearer <TOKEN>" \
-  -H "Content-Type: application/json" \
+  -H "Content-Type: application/json; charset=utf-8" \
+  -d '{"group":960758971,"text":"你好"}'
+
+curl -X POST "http://127.0.0.1:7600/send" -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json; charset=utf-8" \
   -d '{"group":960758971,"filename":"meme.png","text":"看看这个","fileBase64":"<BASE64>"}'
 ```
+
+## ⚠️ 对接防乱码规范（其他 agent 调用前必读）
+
+乱码只有两种来源，按下面做就不会出问题：
+
+1. **URL 里的中文必须 URL 编码（百分号编码）**。禁止把 `text=你好` 这样的裸中文直接拼进 URL——Node 的 HTTP 解析器会直接拒收或截断。编码方法：
+   - Python: `urllib.parse.urlencode({"text": "你好"})`
+   - Node: `new URLSearchParams({text: "你好"}).toString()`
+   - curl: `--data-urlencode "text=你好" -G`（GET 场景）
+2. **长文本/含特殊字符的文本一律走 JSON body**，不要放 URL（URL 长度有限且编码易错）：
+   - 请求头必须带 `Content-Type: application/json; charset=utf-8`
+   - JSON 序列化时确保 `ensure_ascii=False`（Python `json.dumps` 默认会把中文转成 `\uXXXX`——两种都能被正确解析，但 body 字节必须是 UTF-8）
+   - 禁止用 GBK/GB2312 等其他编码发送 body 字节
+3. **文件名同理**：`filename` 参数含中文时也必须 URL 编码，或干脆用英文文件名。
+
+快速自检：如果你构造的 URL 里肉眼能看到中文，就是错的。
 
 ## 参数（POST /send）
 
@@ -62,8 +86,8 @@ curl -X POST "http://127.0.0.1:7600/send" -H "Authorization: Bearer <TOKEN>" \
 |---|---|---|
 | `group` | 是 | 目标群号（纯数字） |
 | `filename` | 建议 | 文件名；`auto` 类型判断靠扩展名（也可用 `X-Filename` 头） |
-| `type` | 否 | `image` / `video` / `record`(语音) / `file`(群文件) / `auto`（默认，按扩展名判断） |
-| `text` | 否 | 附带说明文字，图片/视频前先发一条文字 |
+| `type` | 否 | `image` / `video` / `record`(语音) / `file`(群文件) / `auto`（默认，按扩展名判断）；**body 无文件且带 `text` 时自动按纯文字发送** |
+| `text` | 否 | 纯文字消息内容（无文件时即为消息本体；有文件时为附带说明） |
 
 响应: `{"ok":true,"group":"...","type":"...","filename":"...","transport":"...","messageId":...}`
 

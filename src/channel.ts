@@ -2735,18 +2735,9 @@ async function handleQQApiRequest(req: http.IncomingMessage, res: http.ServerRes
                 caption = caption || String(parsed?.text ?? parsed?.caption ?? "");
                 const b64 = String(parsed?.fileBase64 ?? parsed?.file_base64 ?? parsed?.data ?? "");
                 data = Buffer.from(b64, "base64");
-                if (data.length === 0) {
-                    apiSendJson(res, 400, { ok: false, error: "empty fileBase64" });
-                    return;
-                }
                 if (data.length > cfg.maxBodyBytes) throw new QQApiBodyTooLargeError(`file exceeds ${cfg.maxBodyBytes} bytes`);
             } else {
                 data = await apiReadBody(req, cfg.maxBodyBytes);
-                if (data.length === 0) {
-                    apiSendJson(res, 400, { ok: false, error: "empty body" });
-                    return;
-                }
-                filename = sanitizeQQFileName(filename || `upload-${Date.now()}.bin`);
             }
         } catch (err) {
             if (err instanceof QQApiBodyTooLargeError) {
@@ -2755,6 +2746,45 @@ async function handleQQApiRequest(req: http.IncomingMessage, res: http.ServerRes
             }
             apiSendJson(res, 400, { ok: false, error: String(err) });
             return;
+        }
+
+        // Text-only mode: no file bytes, but a caption/text is present.
+        if (data.length === 0 && caption.trim()) {
+            if (!/^\d{5,12}$/.test(groupRaw)) {
+                apiSendJson(res, 400, { ok: false, error: "missing or invalid `group` (digits only)" });
+                return;
+            }
+            if (cfg.allowedGroups.size > 0 && !cfg.allowedGroups.has(groupRaw)) {
+                apiSendJson(res, 403, { ok: false, error: `group ${groupRaw} is not in apiAllowedGroups` });
+                return;
+            }
+            const client = clients.get(cfg.accountId);
+            if (!client || !client.isConnected()) {
+                apiSendJson(res, 503, { ok: false, error: "QQ client not connected" });
+                return;
+            }
+            const textGroupId = Number(groupRaw);
+            console.log(`[QQ-API] send group=${textGroupId} type=text len=${caption.length}`);
+            try {
+                const result = await (client as any).sendWithResponse("send_group_msg", {
+                    group_id: textGroupId,
+                    message: [{ type: "text", data: { text: caption } }],
+                }, 30000);
+                console.log(`[QQ-API] delivered group=${textGroupId} type=text`);
+                apiSendJson(res, 200, { ok: true, group: groupRaw, type: "text", messageId: result?.message_id ?? null });
+            } catch (err) {
+                console.warn(`[QQ-API] text send failed group=${textGroupId}: ${String(err)}`);
+                apiSendJson(res, 502, { ok: false, error: String(err) });
+            }
+            return;
+        }
+
+        if (data.length === 0) {
+            apiSendJson(res, 400, { ok: false, error: "empty body: send file bytes, JSON fileBase64, or a `text` param for text-only sends" });
+            return;
+        }
+        if (!filename || filename === "file.bin") {
+            filename = sanitizeQQFileName(filename || `upload-${Date.now()}.bin`);
         }
 
         if (!/^\d{5,12}$/.test(groupRaw)) {
