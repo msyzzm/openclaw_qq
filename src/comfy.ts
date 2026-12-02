@@ -144,15 +144,20 @@ export async function generateComfySceneImage(
     }
 
     // Replace prompt texts: the main CLIPTextEncode gets the scene; a face-detail
-    // encode (text containing "close-up") keeps its close-up framing.
+    // encode (text containing "close-up") keeps its close-up framing. Solo/female
+    // tokens are enforced plugin-side — the model occasionally drops them.
     for (const nodeId of Object.keys(workflow)) {
         const node = workflow[nodeId];
         if (node?.class_type !== "CLIPTextEncode") continue;
         const current = String(node?.inputs?.text || "");
         if (/close-up/i.test(current)) {
-            node.inputs.text = current.includes("kn001") ? current : `photo of kn001, close-up of face`;
+            node.inputs.text = current.includes("kn001") ? current : `photo of kn001, 1girl, solo, alone, only one person, close-up of face`;
         } else {
-            node.inputs.text = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, ${scenePrompt}`;
+            let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, ${scenePrompt}`;
+            for (const token of ["1girl", "solo", "alone", "only one person"]) {
+                if (!new RegExp(token.replace(/\s+/g, "\\s+"), "i").test(prompt)) prompt += `, ${token}`;
+            }
+            node.inputs.text = prompt;
         }
     }
     // Randomize seeds on sampler/detailer nodes.
