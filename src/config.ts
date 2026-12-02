@@ -141,6 +141,8 @@ export const QQConfigSchema = z.object({
   apiAllowedGroups: IdListStringSchema.describe("外部发送 API 允许的目标群号白名单。留空=允许任意群号。Raw JSON 填：\"960758971,472992643\"。"),
   apiMaxBodyMb: NumberInputSchema(100).describe("外部发送 API 单次上传体积上限（MB）。默认 100。"),
   apiPublicBaseUrl: z.preprocess((value) => normalizeLooseString(value), z.string().optional().default("")).describe("供 NapCat 容器回源下载文件的基准 URL（用于群文件上传）。留空=自动探测 docker 网桥地址，如 http://172.17.0.1:7600。"),
+  comfyUrl: z.preprocess((value) => normalizeLooseString(value), z.string().optional().default("")).describe("ComfyUI 服务地址（API 端口，如 http://192.168.1.234:8188）。非空且 tavernAutoImage 开启时，persona agent 会话的 <scene> 指令会触发生图。"),
+  tavernAutoImage: BooleanInputSchema(false).describe("persona agent（如酒馆角色）会话自动场景配图开关。模型回复中的 <scene>描述</scene> 会被剥掉并提交 ComfyUI 生成图片发回会话。").default(false),
 }).passthrough();
 
 export type QQConfig = z.infer<typeof QQConfigSchema>;

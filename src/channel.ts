@@ -21,6 +21,7 @@ import { MilkyClient } from "./milky-client.js";
 import { QQConfigSchema, type QQConfig } from "./config.js";
 import { getQQRuntime } from "./runtime.js";
 import { buildTavernCharacterBlock, handleTavernCharacterCommand, maybeImportTavernCardFile } from "./tavern.js";
+import { extractSceneDirective, generateComfySceneImage } from "./comfy.js";
 import type { OneBotMessage, OneBotMessageSegment } from "./types.js";
 
 type AnyQQClient = OneBotClient | MilkyClient;
@@ -4647,6 +4648,16 @@ ${current}
                     };
 
                     const sendProcessedText = async (processed: string): Promise<boolean> => {
+                        // Tavern scene-image directive: strip <scene>…</scene> from the
+                        // visible text and remember the prompt for post-send generation.
+                        let pendingScenePrompt: string | null = null;
+                        try {
+                            const directive = extractSceneDirective(processed);
+                            if (directive.scenePrompt) {
+                                pendingScenePrompt = directive.scenePrompt;
+                                processed = directive.cleaned;
+                            }
+                        } catch { /* never block delivery on extraction */ }
                         // Hard character cap: proactive replies are capped at maxReplyChars;
                         // mention-triggered replies (real questions/summaries) get the roomier
                         // maxMentionReplyChars budget. Sessions owned by dedicated persona
@@ -4683,6 +4694,30 @@ ${current}
                             }
 
                             if (chunks.length > 1 && config.rateLimitMs > 0) await sleep(config.rateLimitMs);
+                        }
+                        // Post-send scene image: persona agent sessions with tavernAutoImage
+                        // push the <scene> prompt to ComfyUI and deliver the render to the chat.
+                        if (pendingScenePrompt && isPersonaAgentSession && config.tavernAutoImage && String(config.comfyUrl || "").trim()) {
+                            const scenePrompt = pendingScenePrompt;
+                            const imageTarget = isGroup ? groupId : undefined;
+                            const imageUserId = userId;
+                            const comfyUrl = String(config.comfyUrl).trim();
+                            void (async () => {
+                                try {
+                                    console.log(`[comfy] scene image requested: ${scenePrompt.slice(0, 120)}`);
+                                    const image = await generateComfySceneImage(comfyUrl, scenePrompt);
+                                    if (!image) {
+                                        console.warn("[comfy] scene image generation failed");
+                                        return;
+                                    }
+                                    const cq = `[CQ:image,file=base64://${image.toString("base64")}]`;
+                                    if (imageTarget !== undefined) client.sendGroupMsg(imageTarget, cq);
+                                    else client.sendPrivateMsg(imageUserId, cq);
+                                    console.log(`[comfy] scene image delivered (${Math.round(image.length / 1024)}KB)`);
+                                } catch (err) {
+                                    console.warn(`[comfy] scene image pipeline failed: ${String(err)}`);
+                                }
+                            })();
                         }
                         return chunks.length > 0;
                     };
