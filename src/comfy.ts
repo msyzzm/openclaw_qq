@@ -13,117 +13,114 @@ export const COMFY_WORKFLOW_FILE = path.join(TAVERN_DIR, "comfy-workflow.json");
 export const DEFAULT_COMFY_WORKFLOW = {
     "1": {
         "class_type": "UNETLoader",
-        "_meta": {
-            "title": "Z-Image Turbo"
-        },
         "inputs": {
             "unet_name": "z_image_turbo_bf16.safetensors",
             "weight_dtype": "default"
+        },
+        "_meta": {
+            "title": "Z-Image Turbo"
         }
     },
     "2": {
         "class_type": "LoraLoaderModelOnly",
-        "_meta": {
-            "title": "整图 LoRA（权重 0.8，低一点人体更稳）"
-        },
         "inputs": {
+            "lora_name": "yinmo_v31.safetensors",
+            "strength_model": 0.4,
             "model": [
                 "1",
                 0
-            ],
-            "lora_name": "kn001.safetensors",
-            "strength_model": 0.8
+            ]
+        },
+        "_meta": {
+            "title": "淫模 V3.1（0.4，动作/NSFW 解锁）"
         }
     },
     "3": {
-        "class_type": "ModelSamplingAuraFlow",
+        "class_type": "LoraLoaderModelOnly",
         "inputs": {
+            "lora_name": "kn001.safetensors",
+            "strength_model": 1.0,
             "model": [
                 "2",
                 0
-            ],
-            "shift": 3
-        }
-    },
-    "17": {
-        "class_type": "LoraLoaderModelOnly",
-        "_meta": {
-            "title": "修脸 LoRA（权重 1.0，两处要选同一个 LoRA）"
+            ]
         },
-        "inputs": {
-            "model": [
-                "1",
-                0
-            ],
-            "lora_name": "kn001.safetensors",
-            "strength_model": 1.0
-        }
-    },
-    "18": {
-        "class_type": "ModelSamplingAuraFlow",
-        "inputs": {
-            "model": [
-                "17",
-                0
-            ],
-            "shift": 3
+        "_meta": {
+            "title": "人像 LoRA（1.0，脸和人物特征）"
         }
     },
     "4": {
+        "class_type": "ModelSamplingAuraFlow",
+        "inputs": {
+            "shift": 3.0,
+            "model": [
+                "3",
+                0
+            ]
+        },
+        "_meta": {
+            "title": "shift 3"
+        }
+    },
+    "5": {
         "class_type": "CLIPLoader",
         "inputs": {
             "clip_name": "qwen_3_4b.safetensors",
             "type": "lumina2",
             "device": "default"
-        }
-    },
-    "5": {
-        "class_type": "VAELoader",
-        "inputs": {
-            "vae_name": "ae.safetensors"
+        },
+        "_meta": {
+            "title": "CLIP"
         }
     },
     "6": {
         "class_type": "CLIPTextEncode",
-        "_meta": {
-            "title": "整图 Prompt（开头写触发词）"
-        },
         "inputs": {
             "clip": [
-                "4",
+                "5",
                 0
             ],
-            "text": "photo of kn001, full body, standing on a city street, daylight, looking at the camera"
+            "text": "photo of kn001, xhsgirl, 1girl, solo, realistic, photorealistic, nude, looking at viewer, soft light"
+        },
+        "_meta": {
+            "title": "正面（标签式，开头带触发词+xhsgirl）"
         }
     },
     "7": {
-        "class_type": "ConditioningZeroOut",
+        "class_type": "CLIPTextEncode",
         "inputs": {
-            "conditioning": [
-                "6",
+            "clip": [
+                "5",
                 0
-            ]
+            ],
+            "text": ""
+        },
+        "_meta": {
+            "title": "负面（cfg=1 无效，留空即可）"
         }
     },
     "8": {
         "class_type": "EmptySD3LatentImage",
-        "_meta": {
-            "title": "尺寸"
-        },
         "inputs": {
             "width": 832,
             "height": 1216,
             "batch_size": 1
+        },
+        "_meta": {
+            "title": "画布 832x1216"
         }
     },
     "9": {
         "class_type": "KSampler",
-        "_meta": {
-            "title": "采样（8 步 / CFG 1）"
-        },
         "inputs": {
+            "seed": 42,
+            "steps": 8,
+            "cfg": 1.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "denoise": 1.0,
             "model": [
-                "3",
+                "4",
                 0
             ],
             "positive": [
@@ -137,13 +134,10 @@ export const DEFAULT_COMFY_WORKFLOW = {
             "latent_image": [
                 "8",
                 0
-            ],
-            "seed": 0,
-            "steps": 8,
-            "cfg": 1,
-            "sampler_name": "euler",
-            "scheduler": "simple",
-            "denoise": 1
+            ]
+        },
+        "_meta": {
+            "title": "采样 8步 cfg1"
         }
     },
     "10": {
@@ -154,123 +148,34 @@ export const DEFAULT_COMFY_WORKFLOW = {
                 0
             ],
             "vae": [
-                "5",
+                "20",
                 0
             ]
+        },
+        "_meta": {
+            "title": "解码"
         }
     },
     "11": {
         "class_type": "SaveImage",
-        "_meta": {
-            "title": "原图（未修脸）"
-        },
         "inputs": {
+            "filename_prefix": "yinmo_kn",
             "images": [
                 "10",
-                0
-            ],
-            "filename_prefix": "fd_base"
-        }
-    },
-    "12": {
-        "class_type": "UltralyticsDetectorProvider",
-        "inputs": {
-            "model_name": "bbox/face_yolov8m.pt"
-        }
-    },
-    "13": {
-        "class_type": "CLIPTextEncode",
-        "_meta": {
-            "title": "修脸 Prompt（触发词 + close-up of face）"
-        },
-        "inputs": {
-            "clip": [
-                "4",
-                0
-            ],
-            "text": "photo of kn001, close-up of face"
-        }
-    },
-    "14": {
-        "class_type": "ConditioningZeroOut",
-        "inputs": {
-            "conditioning": [
-                "13",
                 0
             ]
+        },
+        "_meta": {
+            "title": "输出"
         }
     },
-    "15": {
-        "class_type": "FaceDetailer",
-        "_meta": {
-            "title": "修脸（denoise 0.65）"
-        },
+    "20": {
+        "class_type": "VAELoader",
         "inputs": {
-            "image": [
-                "10",
-                0
-            ],
-            "model": [
-                "18",
-                0
-            ],
-            "clip": [
-                "4",
-                0
-            ],
-            "vae": [
-                "5",
-                0
-            ],
-            "guide_size": 1024,
-            "guide_size_for": true,
-            "max_size": 1024,
-            "seed": 0,
-            "steps": 8,
-            "cfg": 1,
-            "sampler_name": "euler",
-            "scheduler": "simple",
-            "positive": [
-                "13",
-                0
-            ],
-            "negative": [
-                "14",
-                0
-            ],
-            "denoise": 0.65,
-            "feather": 5,
-            "noise_mask": true,
-            "force_inpaint": true,
-            "bbox_threshold": 0.5,
-            "bbox_dilation": 10,
-            "bbox_crop_factor": 3.0,
-            "sam_detection_hint": "center-1",
-            "sam_dilation": 0,
-            "sam_threshold": 0.93,
-            "sam_bbox_expansion": 0,
-            "sam_mask_hint_threshold": 0.7,
-            "sam_mask_hint_use_negative": "False",
-            "drop_size": 10,
-            "bbox_detector": [
-                "12",
-                0
-            ],
-            "wildcard": "",
-            "cycle": 1
-        }
-    },
-    "16": {
-        "class_type": "SaveImage",
-        "_meta": {
-            "title": "修脸后"
+            "vae_name": "ae.safetensors"
         },
-        "inputs": {
-            "images": [
-                "15",
-                0
-            ],
-            "filename_prefix": "fd_fixed"
+        "_meta": {
+            "title": "VAE"
         }
     }
 } as Record<string, any>;
@@ -319,21 +224,25 @@ export async function generateComfySceneImage(
         return null;
     }
 
-    // Replace prompt texts: the main CLIPTextEncode gets the scene; a face-detail
-    // encode (text containing "close-up") keeps its close-up framing. Solo/female
-    // tokens are enforced plugin-side — the model occasionally drops them.
+    // Replace prompt texts: the positive CLIPTextEncode gets the scene prompt in
+    // tag style; the negative conditioning (empty text in the 淫模mix workflow) is
+    // left untouched — cfg=1 makes it ineffective and the template intentionally
+    // leaves it empty. The fixed tag prefix (xhsgirl, 1girl, solo) is enforced
+    // plugin-side right after the trigger word.
     for (const nodeId of Object.keys(workflow)) {
         const node = workflow[nodeId];
         if (node?.class_type !== "CLIPTextEncode") continue;
         const current = String(node?.inputs?.text || "");
+        if (!current.trim()) continue; // keep empty conditioning as-is
         if (/close-up/i.test(current)) {
-            node.inputs.text = current.includes("kn001") ? current : `photo of kn001, 1girl, solo, alone, only one person, close-up of face`;
+            node.inputs.text = current.includes("kn001") ? current : `photo of kn001, xhsgirl, 1girl, solo, portrait close-up on face`;
         } else {
-            let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, ${scenePrompt}`;
-            // Front-load the solo/female tokens right after the trigger word —
-            // tail-position tokens get ignored by the turbo model (cfg 1).
-            prompt = prompt.replace(/^photo of kn001,\s*/i, "photo of kn001, 1girl, solo, alone, only one person in frame, no other people, ");
-            if (!/1girl/i.test(prompt)) prompt = `photo of kn001, 1girl, solo, alone, only one person in frame, ${prompt}`;
+            let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, xhsgirl, 1girl, solo, ${scenePrompt}`;
+            // Front-load the fixed tag prefix right after the trigger word.
+            prompt = prompt.replace(/^photo of kn001,\s*/i, "photo of kn001, xhsgirl, 1girl, solo, ");
+            if (!/xhsgirl/i.test(prompt)) {
+                prompt = `photo of kn001, xhsgirl, 1girl, solo, ${prompt.replace(/^photo of kn001,\s*/i, "")}`;
+            }
             node.inputs.text = prompt;
         }
     }
