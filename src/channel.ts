@@ -4749,7 +4749,7 @@ ${current}
                             const comfyUrl = String(config.comfyUrl).trim();
                             void (async () => {
                                 try {
-                                    console.log(`[comfy] scene image requested: ${scenePrompt.slice(0, 120)}`);
+                                    console.log(`[comfy] scene image requested: ${scenePrompt.slice(0, 300)}`);
                                     const image = await generateComfySceneImage(comfyUrl, scenePrompt);
                                     if (!image) {
                                         console.warn("[comfy] scene image generation failed");

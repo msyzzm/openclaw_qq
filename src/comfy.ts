@@ -237,13 +237,13 @@ export async function generateComfySceneImage(
         if (/close-up/i.test(current)) {
             node.inputs.text = current.includes("kn001") ? current : `photo of kn001, xhsgirl, 1girl, solo, portrait close-up on face`;
         } else {
-            let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, xhsgirl, 1girl, solo, ${scenePrompt}`;
-            // Front-load the fixed tag prefix right after the trigger word.
-            prompt = prompt.replace(/^photo of kn001,\s*/i, "photo of kn001, xhsgirl, 1girl, solo, ");
-            if (!/xhsgirl/i.test(prompt)) {
-                prompt = `photo of kn001, xhsgirl, 1girl, solo, ${prompt.replace(/^photo of kn001,\s*/i, "")}`;
-            }
-            node.inputs.text = prompt;
+            let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, ${scenePrompt}`;
+            // Normalize: strip whatever prefix tags the model already wrote right
+            // after the trigger, then insert the fixed prefix exactly once.
+            prompt = prompt
+                .replace(/^photo of kn001,?\s*/i, "")
+                .replace(/^((xhsgirl|1girl|solo|alone|only one person(?: in frame)?|no other people|beautiful young chinese woman),?\s*)+/i, "");
+            node.inputs.text = `photo of kn001, xhsgirl, 1girl, solo, ${prompt}`;
         }
     }
     // Randomize seeds on sampler/detailer nodes.
