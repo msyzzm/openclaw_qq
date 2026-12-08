@@ -5405,9 +5405,15 @@ ${current}
                                                 break out_loop;
                                             }
 
-                                            if (dispatchDurationMs < 500) {
+                                            if (dispatchDurationMs < 500 && !globalDispatchError) {
                                                 console.log(`[QQ] Message dropped by core queue policy (duration ${dispatchDurationMs}ms). Skipping retries.`);
                                                 break out_loop;
+                                            }
+                                            if (dispatchDurationMs < 500 && globalDispatchError) {
+                                                // A provider error (stream interrupted, upstream 5xx)
+                                                // can fail this fast — that is exactly the
+                                                // case a retry is meant to cover.
+                                                console.log(`[QQ] fast provider failure (${dispatchDurationMs}ms), retrying: ${String(globalDispatchError).slice(0, 120)}`);
                                             }
                                         }
 
