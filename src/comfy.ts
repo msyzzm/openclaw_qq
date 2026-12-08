@@ -167,11 +167,14 @@ export async function ensureDefaultComfyWorkflow(): Promise<string> {
 
 /** Extract `<scene>...</scene>` from a model reply. Returns cleaned text + prompt (null if absent). */
 export function extractSceneDirective(text: string): { cleaned: string; scenePrompt: string | null } {
-    const match = /<scene>([\s\S]*?)<\/scene>\s*$/i.exec(text.trim());
-    if (!match) return { cleaned: text, scenePrompt: null };
+    // Match anywhere in the reply, not only at the end — the model sometimes
+    // appends a short line after the tag.
+    const match = /<scene>([\s\S]*?)<\/scene>/i.exec(text);
+    if (!match || match.index === undefined) return { cleaned: text, scenePrompt: null };
     const prompt = match[1].trim();
-    if (!prompt) return { cleaned: text.slice(0, match.index), scenePrompt: null };
-    return { cleaned: text.slice(0, match.index).trimEnd(), scenePrompt: prompt };
+    if (!prompt) return { cleaned: text, scenePrompt: null };
+    const cleaned = `${text.slice(0, match.index)}${text.slice(match.index + match[0].length)}`.trimEnd();
+    return { cleaned, scenePrompt: prompt };
 }
 
 function randomSeed(): number {
