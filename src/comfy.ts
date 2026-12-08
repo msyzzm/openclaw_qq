@@ -12,170 +12,145 @@ export const COMFY_WORKFLOW_FILE = path.join(TAVERN_DIR, "comfy-workflow.json");
 
 export const DEFAULT_COMFY_WORKFLOW = {
     "1": {
-        "class_type": "UNETLoader",
+        "class_type": "PrimitiveBoolean",
         "inputs": {
-            "unet_name": "z_image_turbo_bf16.safetensors",
-            "weight_dtype": "default"
-        },
-        "_meta": {
-            "title": "Z-Image Turbo"
+            "value": true
         }
     },
     "2": {
-        "class_type": "LoraLoaderModelOnly",
+        "class_type": "UNETLoader",
         "inputs": {
-            "lora_name": "yinmo_v31.safetensors",
-            "strength_model": 0.4,
-            "model": [
-                "1",
-                0
-            ]
-        },
-        "_meta": {
-            "title": "淫模 V3.1（0.4，动作/NSFW 解锁）"
+            "unet_name": "krea2_turbo_fp8_scaled.safetensors",
+            "weight_dtype": "default"
         }
     },
     "3": {
-        "class_type": "LoraLoaderModelOnly",
+        "class_type": "UNETLoader",
         "inputs": {
-            "lora_name": "kn001.safetensors",
-            "strength_model": 1.0,
-            "model": [
-                "2",
-                0
-            ]
-        },
-        "_meta": {
-            "title": "人像 LoRA（1.0，脸和人物特征）"
+            "unet_name": "muse_krea2_v4_int8.safetensors",
+            "weight_dtype": "default"
         }
     },
     "4": {
-        "class_type": "ModelSamplingAuraFlow",
+        "class_type": "ComfySwitchNode",
         "inputs": {
-            "shift": 3.0,
-            "model": [
+            "on_false": [
+                "2",
+                0
+            ],
+            "on_true": [
                 "3",
                 0
+            ],
+            "switch": [
+                "1",
+                0
             ]
-        },
-        "_meta": {
-            "title": "shift 3"
         }
     },
     "5": {
-        "class_type": "CLIPLoader",
+        "class_type": "LoraLoaderModelOnly",
         "inputs": {
-            "clip_name": "qwen_3_4b.safetensors",
-            "type": "lumina2",
-            "device": "default"
-        },
-        "_meta": {
-            "title": "CLIP"
-        }
-    },
-    "6": {
-        "class_type": "CLIPTextEncode",
-        "inputs": {
-            "clip": [
-                "5",
-                0
-            ],
-            "text": "photo of kn001, xhsgirl, 1girl, solo, realistic, photorealistic, nude, looking at viewer, soft light"
-        },
-        "_meta": {
-            "title": "正面（标签式，开头带触发词+xhsgirl）"
-        }
-    },
-    "7": {
-        "class_type": "CLIPTextEncode",
-        "inputs": {
-            "clip": [
-                "5",
-                0
-            ],
-            "text": ""
-        },
-        "_meta": {
-            "title": "负面（cfg=1 无效，留空即可）"
-        }
-    },
-    "8": {
-        "class_type": "EmptySD3LatentImage",
-        "inputs": {
-            "width": 832,
-            "height": 1216,
-            "batch_size": 1
-        },
-        "_meta": {
-            "title": "画布 832x1216"
-        }
-    },
-    "9": {
-        "class_type": "KSampler",
-        "inputs": {
-            "seed": 42,
-            "steps": 8,
-            "cfg": 1.0,
-            "sampler_name": "euler",
-            "scheduler": "simple",
-            "denoise": 1.0,
             "model": [
                 "4",
                 0
             ],
-            "positive": [
+            "lora_name": "yuna_krea2_sickollie.safetensors",
+            "strength_model": 0.8
+        }
+    },
+    "6": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+            "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+            "type": "krea2",
+            "device": "default"
+        }
+    },
+    "7": {
+        "class_type": "CLIPTextEncode",
+        "_meta": {
+            "title": "positive"
+        },
+        "inputs": {
+            "clip": [
                 "6",
                 0
             ],
-            "negative": [
+            "text": "yuna, a photo of her, close-up portrait in soft window light, plain grey backdrop, neutral expression, 85mm lens, shallow depth of field"
+        }
+    },
+    "8": {
+        "class_type": "ConditioningZeroOut",
+        "inputs": {
+            "conditioning": [
                 "7",
                 0
-            ],
-            "latent_image": [
-                "8",
-                0
             ]
-        },
-        "_meta": {
-            "title": "采样 8步 cfg1"
+        }
+    },
+    "9": {
+        "class_type": "EmptyLatentImage",
+        "inputs": {
+            "width": 1024,
+            "height": 1536,
+            "batch_size": 1
         }
     },
     "10": {
-        "class_type": "VAEDecode",
+        "class_type": "KSampler",
         "inputs": {
-            "samples": [
+            "model": [
+                "5",
+                0
+            ],
+            "positive": [
+                "7",
+                0
+            ],
+            "negative": [
+                "8",
+                0
+            ],
+            "latent_image": [
                 "9",
                 0
             ],
-            "vae": [
-                "20",
-                0
-            ]
-        },
-        "_meta": {
-            "title": "解码"
+            "seed": 424242,
+            "steps": 8,
+            "cfg": 1.0,
+            "sampler_name": "euler",
+            "scheduler": "simple",
+            "denoise": 1.0
         }
     },
     "11": {
-        "class_type": "SaveImage",
+        "class_type": "VAEDecode",
         "inputs": {
-            "filename_prefix": "yinmo_kn",
-            "images": [
+            "samples": [
                 "10",
                 0
+            ],
+            "vae": [
+                "12",
+                0
             ]
-        },
-        "_meta": {
-            "title": "输出"
         }
     },
-    "20": {
+    "12": {
         "class_type": "VAELoader",
         "inputs": {
-            "vae_name": "ae.safetensors"
-        },
-        "_meta": {
-            "title": "VAE"
+            "vae_name": "qwen_image_vae.safetensors"
+        }
+    },
+    "13": {
+        "class_type": "SaveImage",
+        "inputs": {
+            "images": [
+                "11",
+                0
+            ],
+            "filename_prefix": "yuna_switch"
         }
     }
 } as Record<string, any>;
@@ -209,10 +184,11 @@ interface ComfyOutputImage { filename: string; subfolder: string; type: string }
 export async function generateComfySceneImage(
     baseUrl: string,
     scenePrompt: string,
-    opts?: { timeoutMs?: number },
+    opts?: { timeoutMs?: number; triggerWord?: string },
 ): Promise<Buffer | null> {
     const base = baseUrl.replace(/\/+$/, "");
     const timeoutMs = opts?.timeoutMs ?? 240000;
+    const trigger = (opts?.triggerWord || "yuna").trim() || "yuna";
 
     let workflow: Record<string, any>;
     try {
@@ -224,27 +200,26 @@ export async function generateComfySceneImage(
         return null;
     }
 
-    // Replace prompt texts: the positive CLIPTextEncode gets the scene prompt in
-    // tag style; the negative conditioning (empty text in the 淫模mix workflow) is
-    // left untouched — cfg=1 makes it ineffective and the template intentionally
-    // leaves it empty. The fixed tag prefix (xhsgirl, 1girl, solo) is enforced
-    // plugin-side right after the trigger word.
+    // Replace the positive prompt text. The krea2 workflow keeps its negative as
+    // ConditioningZeroOut (nothing to edit) and has a single CLIPTextEncode, so
+    // every non-empty CLIPTextEncode gets the scene prompt. The LoRA trigger word
+    // plus fixed solo/female tokens are enforced plugin-side and normalized to
+    // appear exactly once.
+    const prefixTags = ["1girl", "solo", "only one person in frame"];
     for (const nodeId of Object.keys(workflow)) {
         const node = workflow[nodeId];
         if (node?.class_type !== "CLIPTextEncode") continue;
         const current = String(node?.inputs?.text || "");
         if (!current.trim()) continue; // keep empty conditioning as-is
-        if (/close-up/i.test(current)) {
-            node.inputs.text = current.includes("kn001") ? current : `photo of kn001, xhsgirl, 1girl, solo, portrait close-up on face`;
-        } else {
-            let prompt = /kn001/i.test(scenePrompt) ? scenePrompt : `photo of kn001, ${scenePrompt}`;
-            // Normalize: strip whatever prefix tags the model already wrote right
-            // after the trigger, then insert the fixed prefix exactly once.
-            prompt = prompt
-                .replace(/^photo of kn001,?\s*/i, "")
-                .replace(/^((xhsgirl|1girl|solo|alone|only one person(?: in frame)?|no other people|beautiful young chinese woman),?\s*)+/i, "");
-            node.inputs.text = `photo of kn001, xhsgirl, 1girl, solo, ${prompt}`;
+        let prompt = scenePrompt.trim();
+        // Strip any trigger/prefix tokens the model wrote itself, then re-add once.
+        prompt = prompt
+            .replace(new RegExp(`^${trigger}\\s*,?\\s*`, "i"), "")
+            .replace(new RegExp(`^(a photo of (her|the girl)\\s*,?\\s*)`, "i"), "");
+        for (const tag of prefixTags) {
+            prompt = prompt.replace(new RegExp(`\\b${tag}\\b\\s*,?\\s*`, "gi"), "");
         }
+        node.inputs.text = `${trigger}, a photo of her, ${prefixTags.join(", ")}, ${prompt}`;
     }
     // Randomize seeds on sampler/detailer nodes.
     for (const nodeId of Object.keys(workflow)) {

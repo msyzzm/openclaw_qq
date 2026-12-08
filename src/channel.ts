@@ -4750,7 +4750,7 @@ ${current}
                             void (async () => {
                                 try {
                                     console.log(`[comfy] scene image requested: ${scenePrompt.slice(0, 300)}`);
-                                    const image = await generateComfySceneImage(comfyUrl, scenePrompt);
+                                    const image = await generateComfySceneImage(comfyUrl, scenePrompt, { triggerWord: String(config.comfyTriggerWord || "yuna").trim() || "yuna" });
                                     if (!image) {
                                         console.warn("[comfy] scene image generation failed");
                                         return;
