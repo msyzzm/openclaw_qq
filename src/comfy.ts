@@ -14,7 +14,7 @@ export const DEFAULT_COMFY_WORKFLOW = {
     "1": {
         "class_type": "UNETLoader",
         "inputs": {
-            "unet_name": "krea2_turbo_fp8_scaled.safetensors",
+            "unet_name": "muse_krea2_v4_int8.safetensors",
             "weight_dtype": "default"
         }
     },
