@@ -12,54 +12,24 @@ export const COMFY_WORKFLOW_FILE = path.join(TAVERN_DIR, "comfy-workflow.json");
 
 export const DEFAULT_COMFY_WORKFLOW = {
     "1": {
-        "class_type": "PrimitiveBoolean",
-        "inputs": {
-            "value": true
-        }
-    },
-    "2": {
         "class_type": "UNETLoader",
         "inputs": {
             "unet_name": "krea2_turbo_fp8_scaled.safetensors",
             "weight_dtype": "default"
         }
     },
-    "3": {
-        "class_type": "UNETLoader",
-        "inputs": {
-            "unet_name": "muse_krea2_v4_int8.safetensors",
-            "weight_dtype": "default"
-        }
-    },
-    "4": {
-        "class_type": "ComfySwitchNode",
-        "inputs": {
-            "on_false": [
-                "2",
-                0
-            ],
-            "on_true": [
-                "3",
-                0
-            ],
-            "switch": [
-                "1",
-                0
-            ]
-        }
-    },
-    "5": {
+    "2": {
         "class_type": "LoraLoaderModelOnly",
         "inputs": {
             "model": [
-                "4",
+                "1",
                 0
             ],
-            "lora_name": "yuna_krea2_sickollie.safetensors",
+            "lora_name": "kana_krea2_v1.safetensors",
             "strength_model": 0.8
         }
     },
-    "6": {
+    "3": {
         "class_type": "CLIPLoader",
         "inputs": {
             "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
@@ -67,29 +37,35 @@ export const DEFAULT_COMFY_WORKFLOW = {
             "device": "default"
         }
     },
-    "7": {
+    "4": {
+        "class_type": "VAELoader",
+        "inputs": {
+            "vae_name": "qwen_image_vae.safetensors"
+        }
+    },
+    "5": {
         "class_type": "CLIPTextEncode",
         "_meta": {
             "title": "positive"
         },
         "inputs": {
             "clip": [
-                "6",
+                "3",
                 0
             ],
-            "text": "yuna, a photo of her, close-up portrait in soft window light, plain grey backdrop, neutral expression, 85mm lens, shallow depth of field"
+            "text": "kana, close-up portrait in soft window light, plain grey backdrop, neutral expression, 85mm lens, shallow depth of field"
         }
     },
-    "8": {
+    "6": {
         "class_type": "ConditioningZeroOut",
         "inputs": {
             "conditioning": [
-                "7",
+                "5",
                 0
             ]
         }
     },
-    "9": {
+    "7": {
         "class_type": "EmptyLatentImage",
         "inputs": {
             "width": 1024,
@@ -97,23 +73,23 @@ export const DEFAULT_COMFY_WORKFLOW = {
             "batch_size": 1
         }
     },
-    "10": {
+    "8": {
         "class_type": "KSampler",
         "inputs": {
             "model": [
-                "5",
+                "2",
                 0
             ],
             "positive": [
-                "7",
+                "5",
                 0
             ],
             "negative": [
-                "8",
+                "6",
                 0
             ],
             "latent_image": [
-                "9",
+                "7",
                 0
             ],
             "seed": 424242,
@@ -124,33 +100,27 @@ export const DEFAULT_COMFY_WORKFLOW = {
             "denoise": 1.0
         }
     },
-    "11": {
+    "9": {
         "class_type": "VAEDecode",
         "inputs": {
             "samples": [
-                "10",
+                "8",
                 0
             ],
             "vae": [
-                "12",
+                "4",
                 0
             ]
         }
     },
-    "12": {
-        "class_type": "VAELoader",
-        "inputs": {
-            "vae_name": "qwen_image_vae.safetensors"
-        }
-    },
-    "13": {
+    "10": {
         "class_type": "SaveImage",
         "inputs": {
             "images": [
-                "11",
+                "9",
                 0
             ],
-            "filename_prefix": "yuna_switch"
+            "filename_prefix": "kana_krea2_v1"
         }
     }
 } as Record<string, any>;
@@ -191,7 +161,7 @@ export async function generateComfySceneImage(
 ): Promise<Buffer | null> {
     const base = baseUrl.replace(/\/+$/, "");
     const timeoutMs = opts?.timeoutMs ?? 240000;
-    const trigger = (opts?.triggerWord || "yuna").trim() || "yuna";
+    const trigger = (opts?.triggerWord || "kana").trim() || "kana";
 
     let workflow: Record<string, any>;
     try {
